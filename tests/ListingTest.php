@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace AdzerCMS\Support\Tests;
 
+use AdzerCMS\Core\Account\Role;
+use AdzerCMS\Core\Account\SectionRight;
+use AdzerCMS\Core\Entity\UserGroup;
 use AdzerCMS\Core\Tests\Queries;
 use AdzerCMS\Support\Entity\Ticket;
 use AdzerCMS\Support\SupportSettings;
@@ -41,6 +44,23 @@ final class ListingTest extends SupportTestCase
         $crawler = $this->client->request('GET', '/support?tab=archive');
         self::assertSame([(string) $closed->getId()], self::numbers($crawler));
         self::assertCount(1, $crawler->filter(\sprintf('#rows tbody a[href="/admin/users/%d"]', $other->getId())));
+    }
+
+    #[Group('ACMS-CORE-1415')]
+    #[Group('ACMS-CORE-1419')]
+    #[Group('ACMS-US-0120')]
+    public function testSectionClosedToAnAdministratorLeadsToTheAdmin(): void
+    {
+        $ticket = $this->ticket($this->member(), 'No connection');
+        $this->em->persist($group = (new UserGroup('Shop', Role::Admin))->setRight('support_tickets', SectionRight::Denied));
+        $this->staff->setGroup($group);
+        $this->em->flush();
+        $this->client->loginUser($this->staff);
+
+        foreach (['/support', '/support/'.$ticket->getId()] as $path) {
+            $this->client->request('GET', $path);
+            self::assertResponseRedirects('/admin', null, $path);
+        }
     }
 
     #[Group('ACMS-SUP-0003')]
